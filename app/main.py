@@ -1,0 +1,62 @@
+from datetime import datetime, timezone
+
+from fastapi import FastAPI, Header, HTTPException
+
+from app.identity import authenticate_agent, create_agent
+from app.models import AgentCreate, AgentCreated, PolicyCreate, ActionRequest, Decision
+from app.policy_engine import evaluate_action, save_policy
+from app.storage import append_audit
+
+app = FastAPI(
+    title="AgentSentinel MVP",
+    version="0.1.0",
+    description="MVP de identidade, política, decisão ALLOW/BLOCK e auditoria.",
+)
+
+
+@app.get("/health")
+def health():
+    return {"status": "ok", "service": "AgentSentinel", "version": "0.1.0"}
+
+
+@app.post("/agents", response_model=AgentCreated)
+def register_agent(payload: AgentCreate):
+    return create_agent(payload.name, payload.objective)
+
+
+@app.post("/policies")
+def register_policy(payload: PolicyCreate):
+    policy = save_policy(
+        payload.agent_id,
+        payload.allowed_actions,
+        payload.allowed_targets,
+    )
+    return {"agent_id": payload.agent_id, "policy": policy}
+
+
+@app.post("/evaluate", response_model=Decision)
+def evaluate(
+    payload: ActionRequest,
+    x_agent_token: str = Header(..., alias="X-Agent-Token"),
+):
+    if not authenticate_agent(payload.agent_id, x_agent_token):
+        raise HTTPException(status_code=401, detail="Credencial do agente inválida.")
+
+    decision = evaluate_action(
+        agent_id=payload.agent_id,
+        action=payload.action,
+        target=payload.target,
+    )
+
+    append_audit({
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "agent_id": payload.agent_id,
+        "action": payload.action,
+        "target": payload.target,
+        "details": payload.details,
+        "decision": decision["decision"],
+        "risk": decision["risk"],
+        "reason": decision["reason"],
+    })
+
+    return decision
