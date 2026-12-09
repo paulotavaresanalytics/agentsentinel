@@ -5,7 +5,7 @@ from fastapi import FastAPI, Header, HTTPException
 from app.identity import authenticate_agent, create_agent
 from app.models import AgentCreate, AgentCreated, PolicyCreate, ActionRequest, Decision
 from app.policy_engine import evaluate_action, save_policy
-from app.storage import append_audit
+from app.storage import append_audit, sanitize_details
 
 app = FastAPI(
     title="AgentSentinel MVP",
@@ -53,7 +53,7 @@ def evaluate(
         "agent_id": payload.agent_id,
         "action": payload.action,
         "target": payload.target,
-        "details": payload.details,
+        "details": sanitize_details(payload.details),
         "decision": decision["decision"],
         "risk": decision["risk"],
         "reason": decision["reason"],

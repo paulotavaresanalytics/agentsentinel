@@ -35,6 +35,62 @@ def write_json(path: Path, data: dict) -> None:
         )
 
 
+SENSITIVE_KEYS = {
+    "token",
+    "password",
+    "passwd",
+    "secret",
+    "api_key",
+    "apikey",
+    "access_token",
+    "refresh_token",
+    "authorization",
+    "private_key",
+    "client_secret",
+}
+
+_MAX_STRING_LEN = 500
+_MAX_ITEMS = 50
+
+
+def sanitize_details(details):
+    """Devolve uma cópia de ``details`` segura para o log de auditoria.
+
+    - Chaves sensíveis (token, senha, segredo, chave de API etc.) são
+      substituídas por "[REDACTED]", sem registrar o valor.
+    - Strings longas são truncadas, para o log não virar vazamento de
+      conteúdo de arquivo.
+    - O dicionário original não é alterado.
+    """
+    if details is None:
+        return None
+    return _sanitize_value(details, depth=0)
+
+
+def _sanitize_value(value, depth: int):
+    if depth > 4:
+        return "[TRUNCATED]"
+    if isinstance(value, dict):
+        items = list(value.items())[:_MAX_ITEMS]
+        return {
+            str(key): (
+                "[REDACTED]"
+                if str(key).lower() in SENSITIVE_KEYS
+                else _sanitize_value(item, depth + 1)
+            )
+            for key, item in items
+        }
+    if isinstance(value, (list, tuple)):
+        return [_sanitize_value(item, depth + 1) for item in list(value)[:_MAX_ITEMS]]
+    if isinstance(value, str):
+        if len(value) > _MAX_STRING_LEN:
+            return value[:_MAX_STRING_LEN] + "...[TRUNCATED]"
+        return value
+    if isinstance(value, (int, float, bool)) or value is None:
+        return value
+    return str(value)[:_MAX_STRING_LEN]
+
+
 def append_audit(event: dict) -> None:
     _ensure_files()
     with _lock:
