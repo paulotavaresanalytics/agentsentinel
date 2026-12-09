@@ -1,0 +1,10 @@
+{
+  "description": "Monitore agentes de IA com auditoria detalhada de leitura, consumo de tokens e uso de contexto em painéis claros ou escuros.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
