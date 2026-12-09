@@ -5,7 +5,7 @@ from fastapi import FastAPI, Header, HTTPException
 from app.identity import authenticate_agent, create_agent
 from app.models import AgentCreate, AgentCreated, PolicyCreate, ActionRequest, Decision
 from app.policy_engine import evaluate_action, save_policy
-from app.storage import append_audit
+from app.storage import append_audit, verify_audit_chain
 
 app = FastAPI(
     title="AgentSentinel MVP",
@@ -17,6 +17,12 @@ app = FastAPI(
 @app.get("/health")
 def health():
     return {"status": "ok", "service": "AgentSentinel", "version": "0.1.0"}
+
+
+@app.get("/audit/verify")
+def audit_verify():
+    """Verifica a integridade da cadeia de hashes do log de auditoria."""
+    return verify_audit_chain()
 
 
 @app.post("/agents", response_model=AgentCreated)
