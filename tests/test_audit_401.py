@@ -87,7 +87,10 @@ def test_successful_evaluate_still_logs_once(audit_file, tmp_path, monkeypatch):
     )
     assert decision["decision"] == "ALLOW"
 
-    events = _events(audit_file)
-    assert len(events) == 1
-    assert events[0]["event_type"] == "action_evaluated"
-    assert events[0]["decision"] == "ALLOW"
+    # Com a branch audit-admin-actions mesclada, o mesmo log também
+    # contém agent_created e policy_created; filtra só a avaliação.
+    evaluated = [
+        e for e in _events(audit_file) if e.get("event_type") == "action_evaluated"
+    ]
+    assert len(evaluated) == 1
+    assert evaluated[0]["decision"] == "ALLOW"
