@@ -5,7 +5,7 @@ from fastapi import FastAPI, Header, HTTPException
 from app.identity import authenticate_agent, create_agent
 from app.models import AgentCreate, AgentCreated, PolicyCreate, ActionRequest, Decision
 from app.policy_engine import evaluate_action, save_policy
-from app.storage import append_audit, sanitize_details, verify_audit_chain
+from app.storage import POLICIES_FILE, append_audit, read_json, sanitize_details, verify_audit_chain
 
 app = FastAPI(
     title="AgentSentinel MVP",
@@ -27,16 +27,47 @@ def audit_verify():
 
 @app.post("/agents", response_model=AgentCreated)
 def register_agent(payload: AgentCreate):
-    return create_agent(payload.name, payload.objective)
+    created = create_agent(payload.name, payload.objective)
+    # Auditoria: a criação de um agente é registrada, sem o token.
+    append_audit({
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "event_type": "agent_created",
+        "agent_id": created["agent_id"],
+        "action": "create_agent",
+        "target": created["agent_id"],
+        "details": {"name": payload.name, "objective": payload.objective},
+        "decision": "ALLOW",
+        "risk": "LOW",
+        "reason": "Agente criado.",
+    })
+    return created
 
 
 @app.post("/policies")
 def register_policy(payload: PolicyCreate):
+    # Guarda a política anterior antes de sobrescrever, para o
+    # evento de auditoria registrar o antes e o depois.
+    previous = read_json(POLICIES_FILE).get(payload.agent_id)
     policy = save_policy(
         payload.agent_id,
         payload.allowed_actions,
         payload.allowed_targets,
     )
+    append_audit({
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "event_type": "policy_created" if previous is None else "policy_updated",
+        "agent_id": payload.agent_id,
+        "action": "create_policy" if previous is None else "update_policy",
+        "target": payload.agent_id,
+        "details": {"previous": previous, "new": policy},
+        "decision": "ALLOW",
+        "risk": "LOW",
+        "reason": (
+            "Política criada."
+            if previous is None
+            else "Política atualizada (anterior substituída)."
+        ),
+    })
     return {"agent_id": payload.agent_id, "policy": policy}
 
 
