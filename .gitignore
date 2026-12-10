@@ -9,3 +9,7 @@ venv/
 
 # Logs locais do MVP
 data/audit_log.jsonl
+
+# Dados locais com hashes de token — nunca versionar
+data/agents.json
+data/policies.json
